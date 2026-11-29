@@ -1,0 +1,1 @@
+# etdars-wazuh-soc
