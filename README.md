@@ -23,10 +23,10 @@ A lab that collects security logs from endpoints, detects suspicious activity wi
 - screenshots/ : evidence (reviewed, no sensitive data)
 
 ## Status
-Work in progress. [add what is done]
+Testing and documentation phase. Windows detection tests complete; Active Response pending runtime evidence.
 
 ## Team
-[names, with each person's OK]
+Five members. Testing and documentation: Ahmed Elnemr.
 
 ## Notes
 No real IPs, passwords or keys are stored in this repository.
