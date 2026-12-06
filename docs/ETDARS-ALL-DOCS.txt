@@ -1,0 +1,406 @@
+==========================================================
+FILE PATH: README.md
+==========================================================
+
+# ETDARS - Wazuh SOC / SIEM Lab
+
+A small SOC lab built around Wazuh: one manager, a Windows endpoint and an Ubuntu endpoint, joined over a private network, with Sysmon telemetry on Windows and detection rules mapped to MITRE ATT&CK.
+
+This repository holds the testing and documentation side of the project: test cases, evidence, install steps and the architecture description.
+
+## What is in the lab
+
+| Component | Role | Notes |
+|-----------|------|-------|
+| wazuh.manager (node01) | Manager, indexer, dashboard | Docker deployment, Wazuh 4.9.2 |
+| Agent 001 - `Ham0dy-linux` | Ubuntu 26.04.1 LTS endpoint | Wazuh agent 4.9.2 |
+| Agent 002 - `Windows-Endpoint` | Windows 11 Pro endpoint | Wazuh agent 4.9.2, Sysmon |
+| Network | Private mesh network between hosts | Remote access only, no public exposure |
+
+## Detection coverage
+
+| ID | Test | Endpoint | Result |
+|----|------|----------|--------|
+| TC-W1 | Encoded PowerShell launching a process (T1059.001) | Windows | Detected - rules 92057, 92213 |
+| TC-W2 | Failed interactive logon (T1531 mapping in Wazuh) | Windows | Detected - rule 60122 |
+| TC-W3 | PowerShell file deletion (T1070.004) | Windows | Detected - rule 92021 |
+| TC-L1 | Repeated SSH failed logins from an external host | Ubuntu | Detected - rule 2502 |
+| TC-L2 | Active Response blocking a source host | Ubuntu | Planned - rule 601 present, block not yet demonstrated |
+
+Full evidence index: [test-cases/README.md](test-cases/README.md)
+
+## Repository layout
+
+```
+docs/
+  architecture/   how the lab is put together
+  install/        installation steps for the manager and both agents
+test-cases/
+  windows/        Windows endpoint test cases
+  ubuntu/         Ubuntu endpoint test cases
+  active-response/Active Response test case
+screenshots/
+  windows/        Windows evidence
+  ubuntu/         Ubuntu evidence
+  dashboard/      shared dashboard views
+```
+
+## How the tests are documented
+
+Every test case follows the same shape: purpose, prerequisites, steps, expected result, actual result, evidence file, verdict.
+
+A test is marked **Pass** only when the alert itself appears in the captured evidence. A rule definition page proves the rule exists, not that it fired. Anything not demonstrated is marked **Planned** or **Not verified**.
+
+## Future work
+
+- An assistant layer that reads Wazuh alerts, summarises them and proposes a first response step. Not implemented; listed as an enhancement so the tested scope stays honest.
+- More endpoints and a second manager node.
+- Automated evidence capture per test run.
+
+## Team
+
+Graduation project, five members. Testing and documentation: Ahmed Elnemr.
+
+
+==========================================================
+FILE PATH: docs/architecture/README.md
+==========================================================
+
+# Architecture
+
+## Overview
+
+```
+                    private mesh network
+  +--------------+        +-----------------+        +------------------+
+  |  Windows 11  |        |  wazuh.manager  |        | Ubuntu 26.04 LTS |
+  |  Endpoint    |        |  node01         |        |  Endpoint        |
+  |  agent 002   | -----> |  manager        | <----- |  agent 001       |
+  |  Sysmon      |        |  indexer        |        |  auditd / auth   |
+  +--------------+        |  dashboard      |        +------------------+
+                          +-----------------+
+```
+
+## Components
+
+**Wazuh manager (node01).** Runs as a Docker deployment on the lab host. Receives events from both agents, applies decoders and rules, raises alerts, and feeds the indexer that backs the dashboard.
+
+**Windows endpoint (agent 002).** Windows 11 Pro with the Wazuh agent and Sysmon installed. Sysmon writes process creation (EID 1), network connection (EID 3), process termination (EID 5), registry value set (EID 13) and DNS query (EID 22) events to its own operational log. The agent forwards that channel to the manager.
+
+**Ubuntu endpoint (agent 001).** Ubuntu 26.04.1 LTS with the Wazuh agent. Ships syslog, SSH authentication events, PAM and auditd records.
+
+**Network.** All hosts sit on a private mesh network. There is no public exposure of the manager or the dashboard; testing is done from inside the lab.
+
+## Data flow
+
+1. A host produces a local event (Sysmon event, SSH failure, registry change).
+2. The Wazuh agent reads the local log and forwards it to the manager over the encrypted agent channel.
+3. The manager decodes the event, matches rules, and assigns a level, groups and MITRE technique.
+4. Alerts land in the indexer and appear in Threat Hunting, the agent dashboard and the MITRE ATT&CK view.
+5. For rules configured with Active Response, the manager can instruct the agent to run a response script.
+
+## Detection mapping
+
+| Rule | Description | Level | ATT&CK |
+|------|-------------|-------|--------|
+| 92057 | PowerShell spawned a PowerShell process running a base64 encoded command | 12 | T1059.001 - Execution / PowerShell |
+| 92213 | Executable file dropped in folder commonly used by malware | 15 | - |
+| 60122 | Logon failure - unknown user or bad password | 5 | T1531 - Impact / Account Access Removal |
+| 2502 | User missed the password more than one time | 10 | - |
+| 601 | Host blocked by firewall-drop Active Response | 3 | - |
+
+Rule pages are definitions. The alerts themselves are what the evidence folder documents.
+
+
+==========================================================
+FILE PATH: docs/install/README.md
+==========================================================
+
+# Installation
+
+Written for a Linux manager host and two endpoints. Replace `<manager-ip>` with the manager address on the private network.
+
+## 1. Manager
+
+The manager is deployed with Docker. The stack brings up the manager, the indexer and the dashboard.
+
+```bash
+git clone https://github.com/wazuh/wazuh-docker.git -b v4.9.2
+cd wazuh-docker/single-node
+docker compose -f generate-indexer-certs.yml run --rm generator
+docker compose up -d
+```
+
+Check that the containers are healthy:
+
+```bash
+docker compose ps
+```
+
+The dashboard is then reachable on port 443 of the manager host. Change the default admin password before exposing anything.
+
+## 2. Ubuntu endpoint (agent 001)
+
+```bash
+curl -s https://packages.wazuh.com/key/GPG-KEY-WAZUH | gpg --dearmor -o /usr/share/keyrings/wazuh.gpg
+echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main" | tee /etc/apt/sources.list.d/wazuh.list
+apt update
+WAZUH_MANAGER="<manager-ip>" apt install wazuh-agent
+systemctl daemon-reload
+systemctl enable --now wazuh-agent
+```
+
+## 3. Windows endpoint (agent 002)
+
+1. Install Sysmon with a configuration that logs process creation, network connections and registry changes.
+2. Install the Wazuh agent for Windows and set the manager address during setup.
+3. Start the service and confirm the agent shows as Active in the dashboard.
+
+```powershell
+msiexec.exe /i wazuh-agent-4.9.2.msi /q WAZUH_MANAGER="<manager-ip>"
+Start-Service WazuhSvc
+```
+
+## 4. Verify
+
+Both agents should appear under Endpoints with status **Active**:
+
+- 001 `Ham0dy-linux` - Ubuntu 26.04.1 LTS
+- 002 `Windows-Endpoint` - Windows 11 Pro
+
+Evidence: `screenshots/windows/win-06-wazuh-agents-both-active.png`
+
+## Notes
+
+- Do not commit agent keys, passwords or real IP addresses to this repository.
+- Keep the manager off the public internet.
+
+
+==========================================================
+FILE PATH: test-cases/README.md
+==========================================================
+
+# ETDARS - Evidence Index
+
+Agent 001: Ham0dy-linux (Ubuntu 26.04.1 LTS) - Wazuh agent v4.9.2
+Agent 002: Windows-Endpoint (Windows 11 Pro 10.0.26300) - Wazuh agent v4.9.2
+Manager: wazuh.manager, node01
+
+Legend: **Pass** = the alert itself is captured in the screenshot. **Definition only** = the rule page is captured, the alert is not. **Not verified** = no runtime evidence yet.
+
+## Windows endpoint
+
+| # | File | What it shows | Test | Status |
+|---|------|---------------|------|--------|
+| 1 | screenshots/windows/win-01-encoded-powershell-calc.png | `powershell.exe -EncodedCommand` launching calc.exe | TC-W1 Encoded PowerShell execution | Action performed, alert not in this shot |
+| 2 | screenshots/windows/win-02-wazuh-alerts-powershell.png | Rules 92057 (level 12) and 92213 (level 15) firing on the endpoint | TC-W1 | Pass |
+| 3 | screenshots/windows/win-03-wazuh-event-list-full.png | Full event list: 92057, 92213, 60106 logon success, 92021 PowerShell delete | TC-W1 / TC-W3 | Pass |
+| 4 | screenshots/windows/win-04-wazuh-document-details-commandline.png | Document details: commandLine, image, parent process, hashes | TC-W1 | Pass |
+| 5 | screenshots/windows/win-05-wazuh-mitre-mapping-92057.png | Rule 92057 mapped to T1059.001, Execution / PowerShell | TC-W1 | Pass |
+| 6 | screenshots/windows/win-06-wazuh-agents-both-active.png | Both agents registered and Active in the dashboard | Setup | Pass |
+| 7 | screenshots/windows/win-07-wazuh-logon-failure-4625.png | Failed logon: status 0xc000006d, subStatus 0xc0000064, logonType 2 | TC-W2 Failed logon | Pass |
+| 8 | screenshots/windows/win-08-wazuh-rule-60122-mitre-mapping.png | Rule 60122, level 5, mapped to T1531 Impact / Account Access Removal, with GDPR/HIPAA/PCI/NIST mappings | TC-W2 | Pass |
+| 9 | screenshots/windows/win-09-sysmon-eventviewer-events.png | Sysmon Operational log on the endpoint: EID 1, 3, 5, 13, 22 | Setup - telemetry source | Pass |
+
+## Ubuntu endpoint
+
+| # | File | What it shows | Test | Status |
+|---|------|---------------|------|--------|
+| 1 | screenshots/ubuntu/lin-01-kali-ssh-failed-logins.png | Repeated failed SSH logins from Kali, ending in Permission denied | TC-L1 SSH failed logins | Action performed |
+| 2 | screenshots/ubuntu/lin-02-wazuh-linux-dashboard-auth-failures.png | Agent 001 dashboard: 15 authentication failures, 4 successes, groups authentication_failed / sshd / invalid_login | TC-L1 | Pass (note: 0 alerts at level 12+) |
+| 3 | screenshots/ubuntu/lin-03-wazuh-rule-2502-definition.png | Rule 2502 definition, level 10, repeated login failures | TC-L1 | Definition only |
+| 4 | screenshots/ubuntu/lin-04-wazuh-mitre-attack-dashboard.png | MITRE ATT&CK view for agent 001: Brute Force and Password Guessing under Credential Access | TC-L1 | Pass |
+| 5 | screenshots/ubuntu/lin-05-wazuh-rule-601-active-response-definition.png | Rule 601 definition: Host Blocked by firewall-drop Active Response | TC-L2 Active Response | Definition only |
+
+## Still missing
+
+1. The runtime alert for rule 2502 on agent 001 (Events tab), so TC-L1 rests on an alert and not only on the dashboard.
+2. Active Response proof for TC-L2: either a rule 601 alert in Events, or `iptables -L` output on the Ubuntu host showing the blocked source. Until one of these exists, describe Active Response as a planned capability, not a demonstrated result.
+3. Install and architecture docs.
+
+## Rules
+
+- Mark a test Pass only when its own event evidence is in the screenshot.
+- A rule definition page proves the rule exists, not that it fired.
+- Mask IP addresses before publishing.
+
+
+==========================================================
+FILE PATH: test-cases/windows/README.md
+==========================================================
+
+# Windows endpoint test cases
+
+Endpoint: agent 002, `Windows-Endpoint`, Windows 11 Pro, Wazuh agent 4.9.2, Sysmon installed.
+
+---
+
+## TC-W1 - Encoded PowerShell execution
+
+**Purpose:** confirm that a base64 encoded PowerShell command is detected as a process creation and mapped to ATT&CK.
+
+**Steps**
+
+1. Run on the endpoint:
+   ```
+   powershell.exe -EncodedCommand YwBhAGwAYwAuAGUAeABlAA==
+   ```
+   The encoded string decodes to `calc.exe`.
+2. Open the Wazuh dashboard, filter to agent 002, and review the events.
+
+**Expected:** a process creation alert for PowerShell with the encoded command line, mapped to T1059.001.
+
+**Actual:** rules 92057 (level 12, PowerShell spawned a PowerShell process running a base64 encoded command) and 92213 (level 15, executable file dropped in a commonly used folder) both fired. The document detail shows the full command line, the image path, the parent process and the file hashes. The rule page maps 92057 to T1059.001, Execution / PowerShell.
+
+**Evidence**
+
+- `screenshots/windows/win-01-encoded-powershell-calc.png`
+- `screenshots/windows/win-02-wazuh-alerts-powershell.png`
+- `screenshots/windows/win-03-wazuh-event-list-full.png`
+- `screenshots/windows/win-04-wazuh-document-details-commandline.png`
+- `screenshots/windows/win-05-wazuh-mitre-mapping-92057.png`
+
+**Verdict:** Pass
+
+---
+
+## TC-W2 - Failed interactive logon
+
+**Purpose:** confirm that a failed logon with an unknown user name is detected.
+
+**Steps**
+
+1. Attempt an interactive logon with a non-existent user name.
+2. Review the alert in the dashboard.
+
+**Expected:** a logon failure alert carrying the failure status and sub-status.
+
+**Actual:** rule 60122 (level 5, Logon failure - unknown user or bad password). The event shows status `0xc000006d`, sub-status `0xc0000064` (user name does not exist) and logon type 2. The rule page maps it to T1531, Impact / Account Access Removal, and carries GDPR, HIPAA, PCI DSS and NIST 800-53 compliance references.
+
+**Evidence**
+
+- `screenshots/windows/win-07-wazuh-logon-failure-4625.png`
+- `screenshots/windows/win-08-wazuh-rule-60122-mitre-mapping.png`
+
+**Verdict:** Pass
+
+---
+
+## TC-W3 - PowerShell file deletion
+
+**Purpose:** confirm that file deletion performed through PowerShell is recorded.
+
+**Actual:** rule 92021 (PowerShell was used to delete files or directories) appears in the same event window.
+
+**Evidence:** `screenshots/windows/win-03-wazuh-event-list-full.png`
+
+**Verdict:** Pass
+
+---
+
+## TC-W0 - Telemetry source
+
+**Purpose:** confirm Sysmon is installed and producing events on the endpoint.
+
+**Actual:** Event Viewer, `Microsoft-Windows-Sysmon/Operational` shows event IDs 1, 3, 5, 13 and 22 being written.
+
+**Evidence:** `screenshots/windows/win-09-sysmon-eventviewer-events.png`
+
+**Verdict:** Pass
+
+
+==========================================================
+FILE PATH: test-cases/ubuntu/README.md
+==========================================================
+
+# Ubuntu endpoint test cases
+
+Endpoint: agent 001, `Ham0dy-linux`, Ubuntu 26.04.1 LTS, Wazuh agent 4.9.2.
+
+---
+
+## TC-L1 - Repeated SSH failed logins
+
+**Purpose:** confirm that repeated failed SSH authentication is detected on the Linux endpoint.
+
+**Steps**
+
+1. From a Kali host, attempt SSH authentication against the Ubuntu endpoint with wrong credentials several times.
+2. Review the alerts on agent 001.
+
+**Expected:** authentication failure alerts, and a rule for repeated failures.
+
+**Actual:** the Kali session ends in `Permission denied (publickey,password)`. The agent dashboard for 001 shows 15 authentication failures and 4 successes, with the groups `authentication_failed`, `sshd` and `invalid_login` present. Rule 2502 (level 10, user missed the password more than one time) is the rule that covers repeated failures; the rule definition page is captured. The MITRE ATT&CK view for the agent shows Brute Force and Password Guessing under Credential Access.
+
+**Evidence**
+
+- `screenshots/ubuntu/lin-01-kali-ssh-failed-logins.png`
+- `screenshots/ubuntu/lin-02-wazuh-linux-dashboard-auth-failures.png`
+- `screenshots/ubuntu/lin-03-wazuh-rule-2502-definition.png`
+- `screenshots/ubuntu/lin-04-wazuh-mitre-attack-dashboard.png`
+
+**Note:** the captured rule 2502 page is a definition, not an alert. The alert list for 2502 is still to be captured.
+
+**Verdict:** Detected at dashboard level; rule-level alert capture pending
+
+---
+
+## TC-L2 - Active Response
+
+**Purpose:** confirm that the manager can instruct the agent to block a source host after a brute-force pattern.
+
+**Status:** Planned. Rule 601 (Host blocked by firewall-drop Active Response, level 3) is present and documented, but no block has been demonstrated yet.
+
+**To complete:** either capture a rule 601 alert in the Events view, or run `iptables -L -n` on the Ubuntu host after a failed-login burst and capture the blocked source.
+
+**Evidence:** `screenshots/ubuntu/lin-05-wazuh-rule-601-active-response-definition.png` (definition only)
+
+
+==========================================================
+FILE PATH: test-cases/active-response/README.md
+==========================================================
+
+# Active Response
+
+## What it is
+
+Active Response lets the manager run a script on an agent when a rule with an Active Response command matches. In this lab the intended behaviour is `firewall-drop`: when a source host produces a brute-force pattern, the agent adds a firewall rule that drops traffic from that host for a configured period.
+
+## Rule
+
+| ID | Description | Level | Script | Type |
+|----|-------------|-------|--------|------|
+| 601 | Host blocked by firewall-drop Active Response | 3 | firewall-drop | add |
+| 602 | Host unblocked by firewall-drop Active Response | 3 | firewall-drop | delete |
+
+## Configuration
+
+In `ossec.conf` on the manager:
+
+```xml
+<command>
+  <name>firewall-drop</name>
+  <executable>firewall-drop</executable>
+  <timeout_allowed>yes</timeout_allowed>
+</command>
+
+<active-response>
+  <command>firewall-drop</command>
+  <location>local</location>
+  <rules_id>2502</rules_id>
+  <timeout>600</timeout>
+</active-response>
+```
+
+## Verification
+
+A block is proven by one of:
+
+1. A rule 601 alert in the Events view, or
+2. `iptables -L -n` on the affected host showing the source address in the drop chain.
+
+## Status
+
+Planned. The rule exists in the default ruleset and is documented here, but the block has not yet been demonstrated with runtime evidence. It is described in the presentation as a capability of the lab, not as a completed result.
+
+
