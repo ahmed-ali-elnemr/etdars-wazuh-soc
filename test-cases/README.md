@@ -1,5 +1,3 @@
-
-============ بداية 1) test-cases/README.md ============
 # ETDARS - Evidence Index
 
 Agent 001: Ham0dy-linux (Ubuntu 26.04.1 LTS) - Wazuh agent v4.9.2
@@ -232,5 +230,3 @@ Evidence: ![win 06 wazuh agents dashboard](../../screenshots/windows/win-06-wazu
 
 - Do not commit agent keys, passwords or real IP addresses to this repository.
 - Keep the manager off the public internet.
-
-============ نهاية 4) docs/install/README.md ============
