@@ -1,0 +1,20 @@
+<!--
+  ETDARS - local rules
+  Reference template, not an export from the ETDARS lab.
+
+  This file has no active rules, on purpose. Every alert recorded in
+  test-cases/README.md comes from the stock Wazuh ruleset: 92057, 92213,
+  92021, 60122, 2502 and 601. No custom rule was written for the tested
+  scope, so none is claimed here.
+
+  The commented block below shows the shape a local rule takes when one is
+  added later. Rule ids 100000-120000 are reserved for local use.
+-->
+<group name="local,">
+  <!--
+  <rule id="100100" level="0">
+    <if_sid>5710</if_sid>
+    <description>Example local rule, not used in this lab.</description>
+  </rule>
+  -->
+</group>
