@@ -19,10 +19,10 @@ Endpoint: agent 001, `Ham0dy-linux`, Ubuntu 26.04.1 LTS, Wazuh agent 4.9.2.
 
 **Evidence**
 
-- `screenshots/ubuntu/lin-01-kali-ssh-failed-logins.png`
-- `screenshots/ubuntu/lin-02-wazuh-linux-dashboard-auth-failures.png`
-- `screenshots/ubuntu/lin-03-wazuh-rule-2502-definition.png`
-- `screenshots/ubuntu/lin-04-wazuh-mitre-attack-dashboard.png`
+- ![lin 01 kali ssh failed logins](../../screenshots/ubuntu/lin-01-kali-ssh-failed-logins.jpg)
+- ![lin 02 wazuh linux dashboard auth failures](../../screenshots/ubuntu/lin-02-wazuh-linux-dashboard-auth-failures.jpg)
+- ![lin 03 wazuh rule 2502 definition](../../screenshots/ubuntu/lin-03-wazuh-rule-2502-definition.jpg)
+- ![lin 04 wazuh mitre attack dashboard](../../screenshots/ubuntu/lin-04-wazuh-mitre-attack-dashboard.jpg)
 
 **Note:** the captured rule 2502 page is a definition, not an alert. The alert list for 2502 is still to be captured.
 
@@ -38,4 +38,4 @@ Endpoint: agent 001, `Ham0dy-linux`, Ubuntu 26.04.1 LTS, Wazuh agent 4.9.2.
 
 **To complete:** either capture a rule 601 alert in the Events view, or run `iptables -L -n` on the Ubuntu host after a failed-login burst and capture the blocked source.
 
-**Evidence:** `screenshots/ubuntu/lin-05-wazuh-rule-601-active-response-definition.png` (definition only)
+**Evidence:** ![lin 05 wazuh rule 601 active response definition](../../screenshots/ubuntu/lin-05-wazuh-rule-601-active-response-definition.jpg) (definition only)
