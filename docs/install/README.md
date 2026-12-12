@@ -50,7 +50,7 @@ Both agents should appear under Endpoints with status **Active**:
 - 001 `Ham0dy-linux` - Ubuntu 26.04.1 LTS
 - 002 `Windows-Endpoint` - Windows 11 Pro
 
-Evidence: `screenshots/windows/win-06-wazuh-agents-both-active.png`
+Evidence: ![win 06 wazuh agents dashboard](../../screenshots/windows/win-06-wazuh-agents-dashboard.jpg)
 
 ## Notes
 
