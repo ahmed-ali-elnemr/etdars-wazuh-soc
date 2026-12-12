@@ -11,10 +11,10 @@ Endpoint: agent 002, `Windows-Endpoint`, Windows 11 Pro, Wazuh agent 4.9.2, Sysm
 **Steps**
 
 1. Run on the endpoint:
-   ```
-   powershell.exe -EncodedCommand YwBhAGwAYwAuAGUAeABlAA==
-   ```
-   The encoded string decodes to `calc.exe`.
+```
+powershell.exe -EncodedCommand YwBhAGwAYwAuAGUAeABlAA==
+```
+The encoded string decodes to `calc.exe`.
 2. Open the Wazuh dashboard, filter to agent 002, and review the events.
 
 **Expected:** a process creation alert for PowerShell with the encoded command line, mapped to T1059.001.
@@ -23,11 +23,11 @@ Endpoint: agent 002, `Windows-Endpoint`, Windows 11 Pro, Wazuh agent 4.9.2, Sysm
 
 **Evidence**
 
-- `screenshots/windows/win-01-encoded-powershell-calc.png`
-- `screenshots/windows/win-02-wazuh-alerts-powershell.png`
-- `screenshots/windows/win-03-wazuh-event-list-full.png`
-- `screenshots/windows/win-04-wazuh-document-details-commandline.png`
-- `screenshots/windows/win-05-wazuh-mitre-mapping-92057.png`
+- ![win 01 encoded powershell calc](../../screenshots/windows/win-01-encoded-powershell-calc.jpg)
+- ![win 02 wazuh alerts powershell](../../screenshots/windows/win-02-wazuh-alerts-powershell.jpg)
+- ![win 03 wazuh event list full](../../screenshots/windows/win-03-wazuh-event-list-full.jpg)
+- ![win 04 wazuh document details commandline](../../screenshots/windows/win-04-wazuh-document-details-commandline.jpg)
+- ![win 05 wazuh mitre mapping 92057](../../screenshots/windows/win-05-wazuh-mitre-mapping-92057.jpg)
 
 **Verdict:** Pass
 
@@ -48,8 +48,8 @@ Endpoint: agent 002, `Windows-Endpoint`, Windows 11 Pro, Wazuh agent 4.9.2, Sysm
 
 **Evidence**
 
-- `screenshots/windows/win-07-wazuh-logon-failure-4625.png`
-- `screenshots/windows/win-08-wazuh-rule-60122-mitre-mapping.png`
+- ![win 07 wazuh logon failure 4625](../../screenshots/windows/win-07-wazuh-logon-failure-4625.jpg)
+- ![win 08 wazuh rule 60122 mitre mapping](../../screenshots/windows/win-08-wazuh-rule-60122-mitre-mapping.jpg)
 
 **Verdict:** Pass
 
@@ -61,7 +61,7 @@ Endpoint: agent 002, `Windows-Endpoint`, Windows 11 Pro, Wazuh agent 4.9.2, Sysm
 
 **Actual:** rule 92021 (PowerShell was used to delete files or directories) appears in the same event window.
 
-**Evidence:** `screenshots/windows/win-03-wazuh-event-list-full.png`
+**Evidence:** ![win 03 wazuh event list full](../../screenshots/windows/win-03-wazuh-event-list-full.jpg)
 
 **Verdict:** Pass
 
@@ -73,6 +73,6 @@ Endpoint: agent 002, `Windows-Endpoint`, Windows 11 Pro, Wazuh agent 4.9.2, Sysm
 
 **Actual:** Event Viewer, `Microsoft-Windows-Sysmon/Operational` shows event IDs 1, 3, 5, 13 and 22 being written.
 
-**Evidence:** `screenshots/windows/win-09-sysmon-eventviewer-events.png`
+**Evidence:** ![win 09 sysmon eventviewer events](../../screenshots/windows/win-09-sysmon-eventviewer-events.jpg)
 
 **Verdict:** Pass
